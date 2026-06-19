@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Super Mario - 2D Platformer</title>
+    <style>
+        /* ─── Reset & Base ─── */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: #1a1a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* ─── Game Container ─── */
+        #gameWrapper {
+            background: #16213e;
+            padding: 20px 20px 16px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+            border: 2px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* ─── Canvas ─── */
+        #gameCanvas {
+            display: block;
+            background: #6b9bd2;
+            border-radius: 12px;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.3);
+            cursor: default;
+            width: 800px;
+            height: 480px;
+        }
+
+        /* ─── HUD ─── */
+        #hud {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 8px 0;
+            color: #f0e6d0;
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #hud .hud-left {
+            display: flex;
+            gap: 28px;
+        }
+
+        #hud .hud-right {
+            display: flex;
+            gap: 28px;
+        }
+
+        #hud .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        #hud .hud-item .icon {
+            font-size: 20px;
+        }
+
+        #hud .hud-item .value {
+            min-width: 28px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 0 8px;
+            border-radius: 6px;
+            font-size: 20px;
+            color: #ffd700;
+        }
+
+        /* ─── Controls Hint ─── */
+        #controlsHint {
+            margin-top: 10px;
+            color: #8899bb;
+            font-size: 13px;
+            letter-spacing: 0.3px;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 6px 18px;
+            border-radius: 30px;
+        }
+        #controlsHint kbd {
+            background: #0f3460;
+            color: #f0e6d0;
+            padding: 1px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin: 0 2px;
+            border: 1px solid #1a4a7a;
+        }
+
+        /* ─── Responsive ─── */
+        @media (max-width: 860px) {
+            #gameCanvas {
+                width: 100%;
+                height: auto;
+                aspect-ratio: 800 / 480;
+            }
+            #gameWrapper {
+                padding: 12px 12px 10px;
+                border-radius: 14px;
+            }
+            #hud {
+                font-size: 15px;
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            #controlsHint {
+                font-size: 11px;
+                padding: 4px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ─── GAME WRAPPER ─── -->
+    <div id="gameWrapper">
+        <canvas id="gameCanvas" width="800" height="480"></canvas>
+
+        <!-- HUD -->
+        <div id="hud">
+            <div class="hud-left">
+                <div class="hud-item">
+                    <span class="icon">⭐</span>
+                    <span class="value" id="scoreDisplay">0</span>
+                </div>
+                <div class="hud-item">
+                    <span class="icon">❤️</span>
+                    <span class="value" id="livesDisplay">3</span>
+                </div>
+            </div>
+            <div class="hud-right">
+                <div class="hud-item">
+                    <span class="icon">🏁</span>
+                    <span class="value" id="progressDisplay">0%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls Hint -->
+        <div id="controlsHint">
+            <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> &nbsp;·&nbsp;
+            <kbd>Space</kbd> or <kbd>↑</kbd> to jump &nbsp;·&nbsp;
+            <kbd>R</kbd> to restart
+        </div>
+    </div>
+
+    <!-- ──────────────────────────────────────────────── -->
+    <!--  GAME SCRIPT                                     -->
+    <!-- ──────────────────────────────────────────────── -->
+    <script>
+        'use strict';
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  CONFIGURATION
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        const CONFIG = {
+            WIDTH: 800,
+            HEIGHT: 480,
+            GRAVITY: 0.55,
+            PLAYER_SPEED: 3.8,
+            JUMP_FORCE: -10.5,
+            PLAYER_W: 28,
+            PLAYER_H: 36,
+            ENEMY_W: 30,
+            ENEMY_H: 26,
+            GROUND_Y: 430,
+            TURTLE_SPEED: 1.2,
+            FRICTION: 0.82,
+        };
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  UTILITY
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        const Utils = {
+            /** AABB overlap test */
+            overlap(a, b) {
+                return a.x < b.x + b.w &&
+                    a.x + a.w > b.x &&
+                    a.y < b.y + b.h &&
+                    a.y + a.h > b.y;
+            },
+
+            /** Clamp a value between min and max */
+            clamp(val, min, max) {
+                return Math.max(min, Math.min(max, val));
+            },
+
+            /** Linear interpolation */
+            lerp(a, b, t) {
+                return a + (b - a) * t;
+            },
+        };
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  LEVEL DATA
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        /**
+         * Platforms: { x, y, w, h }
+         *   - y is the TOP of the platform
+         *   - Ground segments are also platforms (with h = ground thickness)
+         */
+        function buildLevel() {
+            const GY = CONFIG.GROUND_Y;
+            const GH = 50; // ground thickness
+
+            // Ground segments (with two gaps)
+            const ground = [
+                { x: 0, y: GY, w: 280, h: GH }, // left ground
+                { x: 340, y: GY, w: 180, h: GH }, // middle ground
+                { x: 580, y: GY, w: 220, h: GH }, // right ground
+            ];
+
+            // Floating platforms
+            const floating = [
+                { x: 160, y: 360, w: 90, h: 16 }, // above gap 1
+                { x: 370, y: 300, w: 90, h: 16 }, // high platform between gaps
+                { x: 490, y: 365, w: 80, h: 16 }, // above gap 2
+            ];
+
+            const platforms = [...ground, ...floating];
+
+            // Turtle patrol data: { x, y, w, h, minX, maxX, speed }
+            // y is the BOTTOM of the turtle (so it stands on ground/platform)
+            const turtles = [
+                { x: 120, y: GY, w: CONFIG.ENEMY_W, h: CONFIG.ENEMY_H, minX: 20, maxX: 255, speed: 1.0 },
+                { x: 400, y: GY, w: CONFIG.ENEMY_W, h: CONFIG.ENEMY_H, minX: 355, maxX: 505, speed: 1.3 },
+                { x: 395, y: 300, w: CONFIG.ENEMY_W, h: CONFIG.ENEMY_H, minX: 375, maxX: 455, speed: 0.9 },
+                { x: 660, y: GY, w: CONFIG.ENEMY_W, h: CONFIG.ENEMY_H, minX: 595, maxX: 785, speed: 1.1 },
+            ];
+
+            // Goal flag position
+            const goal = { x: 770, y: GY - 10 };
+
+            return { platforms, turtles, goal, ground };
+        }
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  PLAYER CLASS
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        class Player {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.w = CONFIG.PLAYER_W;
+                this.h = CONFIG.PLAYER_H;
+                this.vx = 0;
+                this.vy = 0;
+                this.onGround = false;
+                this.facing = 1; // 1 = right, -1 = left
+                this.walkFrame = 0;
+                this.walkTimer = 0;
+                this.isDead = false;
+                this.deathTimer = 0;
+            }
+
+            /** Reset player state (for respawn) */
+            reset(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = 0;
+                this.vy = 0;
+                this.onGround = false;
+                this.isDead = false;
+                this.deathTimer = 0;
+                this.facing = 1;
+            }
+
+            /** Update physics and input */
+            update(keys, platforms) {
+                if (this.isDead) {
+                    this.deathTimer += 1;
+                    this.vy += CONFIG.GRAVITY * 0.6;
+                    this.y += this.vy;
+                    return;
+                }
+
+                // ── Horizontal input ──
+                let move = 0;
+                if (keys.left) move = -1;
+                if (keys.right) move = 1;
+
+                if (move !== 0) {
+                    this.vx += move * 0.7;
+                    this.facing = move;
+                    // Walk animation
+                    this.walkTimer += 1;
+                    if (this.walkTimer > 6) {
+                        this.walkTimer = 0;
+                        this.walkFrame = (this.walkFrame + 1) % 4;
+                    }
+                } else {
+                    this.vx *= CONFIG.FRICTION;
+                    this.walkFrame = 0;
+                    this.walkTimer = 0;
+                }
+
+                // Clamp horizontal speed
+                this.vx = Utils.clamp(this.vx, -CONFIG.PLAYER_SPEED, CONFIG.PLAYER_SPEED);
+
+                // ── Jump ──
+                if ((keys.jump || keys.jumpPressed) && this.onGround) {
+                    this.vy = CONFIG.JUMP_FORCE;
+                    this.onGround = false;
+                    keys.jumpPressed = false; // consume
+                }
+
+                // Variable jump height: if jump key released while going up, cut velocity
+                if (!keys.jump && this.vy < -2) {
+                    this.vy *= 0.85;
+                }
+
+                // ── Gravity ──
+                this.vy += CONFIG.GRAVITY;
+                if (this.vy > 12) this.vy = 12;
+
+                // ── Move X ──
+                this.x += this.vx;
+
+                // ── Collide X with platforms ──
+                for (const p of platforms) {
+                    if (Utils.overlap(this, p)) {
+                        if (this.vx > 0) {
+                            this.x = p.x - this.w;
+                        } else if (this.vx < 0) {
+                            this.x = p.x + p.w;
+                        }
+                        this.vx = 0;
+                    }
+                }
+
+                // ── Move Y ──
+                this.y += this.vy;
+                this.onGround = false;
+
+                // ── Collide Y with platforms ──
+                for (const p of platforms) {
+                    if (Utils.overlap(this, p)) {
+                        if (this.vy > 0) {
+                            // Landing on top
+                            this.y = p.y - this.h;
+                            this.vy = 0;
+                            this.onGround = true;
+                        } else if (this.vy < 0) {
+                            // Hitting bottom
+                            this.y = p.y + p.h;
+                            this.vy = 0;
+                        }
+                    }
+                }
+
+                // ── World boundaries ──
+                if (this.x < 0) { this.x = 0;
+                    this.vx = 0; }
+                if (this.x + this.w > CONFIG.WIDTH) { this.x = CONFIG.WIDTH - this.w;
+                    this.vx = 0; }
+
+                // Fall off screen → death
+                if (this.y > CONFIG.HEIGHT + 60) {
+                    this.isDead = true;
+                }
+            }
+
+            /** Draw the player with simple "Mario" style */
+            draw(ctx) {
+                if (this.isDead) {
+                    // Death animation: flash and spin slightly
+                    const alpha = Math.abs(Math.sin(this.deathTimer * 0.08));
+                    ctx.globalAlpha = alpha * 0.7 + 0.3;
+                    ctx.save();
+                    ctx.translate(this.x + this.w / 2, this.y + this.h / 2);
+                    ctx.rotate(this.deathTimer * 0.04);
+                    ctx.translate(-this.w / 2, -this.h / 2);
+                }
+
+                const x = this.x;
+                const y = this.y;
+                const w = this.w;
+                const h = this.h;
+
+                // ── Body (red shirt / hat) ──
+                const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+                grad.addColorStop(0, '#e53e30');
+                grad.addColorStop(0.5, '#c0392b');
+                grad.addColorStop(1, '#a93226');
+                ctx.fillStyle = grad;
+                ctx.shadowColor = 'rgba(0,0,0,0.3)';
+                ctx.shadowBlur = 8;
+                ctx.fillRect(x + 2, y + 6, w - 4, h - 14);
+                ctx.shadowBlur = 0;
+
+                // ── Overall straps (blue) ──
+                ctx.fillStyle = '#2c6b9e';
+                ctx.fillRect(x + 6, y + 14, 5, 10);
+                ctx.fillRect(x + w - 11, y + 14, 5, 10);
+
+                // ── Head (skin) ──
+                ctx.fillStyle = '#f5d0b8';
+                ctx.fillRect(x + 4, y + 0, w - 8, 10);
+
+                // ── Hat (red) ──
+                ctx.fillStyle = '#d63031';
+                ctx.fillRect(x + 2, y - 2, w - 4, 6);
+                ctx.fillRect(x + 6, y - 6, w - 12, 6);
+                // Hat brim
+                ctx.fillRect(x - 2, y + 2, w + 4, 3);
+
+                // ── Eyes ──
+                ctx.fillStyle = '#222';
+                if (this.facing > 0) {
+                    ctx.fillRect(x + 16, y + 3, 4, 4);
+                    ctx.fillRect(x + 22, y + 3, 4, 4);
+                } else {
+                    ctx.fillRect(x + 2, y + 3, 4, 4);
+                    ctx.fillRect(x + 8, y + 3, 4, 4);
+                }
+
+                // ── Mustache ──
+                ctx.fillStyle = '#5d3a1a';
+                ctx.fillRect(x + 4, y + 8, w - 8, 3);
+
+                // ── Shoes (brown) ──
+                ctx.fillStyle = '#6d4c2a';
+                const footOff = this.onGround ? 0 : 2;
+                if (this.walkFrame % 2 === 0 || !this.onGround) {
+                    ctx.fillRect(x + 2, y + h - 4, 8, 4);
+                    ctx.fillRect(x + w - 10, y + h - 4, 8, 4);
+                } else {
+                    ctx.fillRect(x, y + h - 3, 10, 4);
+                    ctx.fillRect(x + w - 10, y + h - 6, 10, 4);
+                }
+
+                // ── Mouth ──
+                ctx.fillStyle = '#8d3a2a';
+                ctx.fillRect(x + 8, y + 12, 12, 2);
+
+                if (this.isDead) {
+                    ctx.restore();
+                    ctx.globalAlpha = 1;
+                }
+            }
+
+            /** Get the bounding box */
+            getBounds() {
+                return { x: this.x, y: this.y, w: this.w, h: this.h };
+            }
+        }
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  ENEMY CLASS  (Turtle)
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        class Turtle {
+            constructor(data) {
+                this.x = data.x;
+                this.y = data.y - data.h; // data.y is bottom, convert to top
+                this.w = data.w;
+                this.h = data.h;
+                this.minX = data.minX;
+                this.maxX = data.maxX;
+                this.speed = data.speed || CONFIG.TURTLE_SPEED;
+                this.dir = 1;
+                this.alive = true;
+                this.animTimer = 0;
+                this.legFrame = 0;
+            }
+
+            /** Update patrol movement */
+            update() {
+                if (!this.alive) return;
+
+                this.x += this.speed * this.dir;
+                this.animTimer += 1;
+                if (this.animTimer > 8) {
+                    this.animTimer = 0;
+                    this.legFrame = (this.legFrame + 1) % 4;
+                }
+
+                // Reverse at patrol bounds
+                if (this.x <= this.minX) { this.x = this.minX;
+                    this.dir = 1; }
+                if (this.x + this.w >= this.maxX) { this.x = this.maxX - this.w;
+                    this.dir = -1; }
+            }
+
+            /** Draw the turtle */
+            draw(ctx) {
+                if (!this.alive) return;
+
+                const x = this.x;
+                const y = this.y;
+                const w = this.w;
+                const h = this.h;
+
+                // ── Shell (green dome) ──
+                const grad = ctx.createRadialGradient(x + 8, y + 6, 4, x + 15, y + 12, 18);
+                grad.addColorStop(0, '#6ab04c');
+                grad.addColorStop(0.6, '#4a8c3a');
+                grad.addColorStop(1, '#2d6a2a');
+                ctx.fillStyle = grad;
+                ctx.shadowColor = 'rgba(0,0,0,0.25)';
+                ctx.shadowBlur = 6;
+                // Shell dome
+                ctx.beginPath();
+                ctx.ellipse(x + w / 2, y + 6, w / 2, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // ── Shell pattern ──
+                ctx.strokeStyle = '#3d7a3a';
+                ctx.lineWidth = 1.5;
+                for (let i = 0; i < 3; i++) {
+                    const sx = x + 6 + i * 9;
+                    ctx.beginPath();
+                    ctx.ellipse(sx, y + 6, 4, 6, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // ── Body (green) ──
+                ctx.fillStyle = '#5d8c4a';
+                ctx.fillRect(x + 2, y + 10, w - 4, 6);
+
+                // ── Head (green) ──
+                ctx.fillStyle = '#6a9c52';
+                const headX = this.dir > 0 ? x + w - 4 : x - 4;
+                ctx.fillRect(headX, y + 8, 8, 8);
+                // Eyes
+                ctx.fillStyle = '#f5f0e0';
+                ctx.fillRect(headX + (this.dir > 0 ? 4 : 0), y + 9, 3, 3);
+                ctx.fillStyle = '#222';
+                ctx.fillRect(headX + (this.dir > 0 ? 5 : 1), y + 10, 2, 2);
+
+                // ── Legs ──
+                ctx.fillStyle = '#5d7a42';
+                const legOff = this.legFrame % 2 === 0 ? 0 : 2;
+                if (this.dir > 0) {
+                    ctx.fillRect(x + 2, y + h - 4, 6, 4 + legOff);
+                    ctx.fillRect(x + w - 8, y + h - 4, 6, 4 - legOff);
+                } else {
+                    ctx.fillRect(x + 2, y + h - 4, 6, 4 - legOff);
+                    ctx.fillRect(x + w - 8, y + h - 4, 6, 4 + legOff);
+                }
+
+                // ── Tail ──
+                ctx.fillStyle = '#4a7a3a';
+                const tailX = this.dir > 0 ? x - 4 : x + w;
+                ctx.fillRect(tailX, y + 10, 4, 4);
+            }
+
+            /** Get bounding box */
+            getBounds() {
+                return { x: this.x, y: this.y, w: this.w, h: this.h };
+            }
+        }
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  GOAL FLAG
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        class Goal {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.w = 20;
+                this.h = 60;
+                this.flagY = y;
+                this.flagWave = 0;
+            }
+
+            update() {
+                this.flagWave += 0.04;
+            }
+
+            draw(ctx) {
+                const x = this.x;
+                const y = this.y;
+
+                // ── Pole ──
+                ctx.fillStyle = '#b0b0b0';
+                ctx.shadowColor = 'rgba(0,0,0,0.2)';
+                ctx.shadowBlur = 4;
+                ctx.fillRect(x + 8, y - 6, 4, 70);
+                ctx.shadowBlur = 0;
+
+                // ── Ball on top ──
+                ctx.fillStyle = '#ffd700';
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = 'rgba(255,215,0,0.5)';
+                ctx.beginPath();
+                ctx.arc(x + 10, y - 6, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // ── Flag ──
+                const wave = Math.sin(this.flagWave) * 3;
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath();
+                ctx.moveTo(x + 12, y + 4);
+                ctx.lineTo(x + 38 + wave, y + 14);
+                ctx.lineTo(x + 12, y + 30);
+                ctx.closePath();
+                ctx.fill();
+
+                // Flag star
+                ctx.fillStyle = '#f5f0e0';
+                ctx.font = '12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('★', x + 26 + wave * 0.5, y + 17);
+
+                // ── Base ──
+                ctx.fillStyle = '#8a7a6a';
+                ctx.fillRect(x + 2, y + 64, 16, 6);
+            }
+
+            getBounds() {
+                // Only the pole and flag area (slightly smaller for forgiveness)
+                return { x: this.x - 4, y: this.y - 10, w: this.w + 20, h: this.h + 16 };
+            }
+        }
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  GAME CLASS
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        class Game {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+
+                // ── State ──
+                this.state = 'playing'; // 'playing' | 'gameover' | 'win'
+                this.score = 0;
+                this.lives = 3;
+                this.resetTimer = 0;
+                this.levelData = null;
+                this.platforms = [];
+                this.turtles = [];
+                this.goal = null;
+                this.player = null;
+                this.particles = [];
+                this.winTimer = 0;
+
+                // ── Input ──
+                this.keys = {
+                    left: false,
+                    right: false,
+                    jump: false,
+                    jumpPressed: false,
+                };
+
+                // ── Bind events ──
+                this._bindInput();
+
+                // ── Init ──
+                this.initLevel();
+            }
+
+            /** Build the level and spawn entities */
+            initLevel() {
+                const level = buildLevel();
+                this.levelData = level;
+                this.platforms = level.platforms;
+                this.goal = new Goal(level.goal.x, level.goal.y);
+                this.turtles = level.turtles.map(t => new Turtle(t));
+
+                // Spawn player at start
+                this.player = new Player(40, CONFIG.GROUND_Y - CONFIG.PLAYER_H);
+                this.particles = [];
+                this.state = 'playing';
+                this.winTimer = 0;
+                this.resetTimer = 0;
+            }
+
+            /** Respawn the player after death */
+            respawnPlayer() {
+                this.lives -= 1;
+                if (this.lives <= 0) {
+                    this.state = 'gameover';
+                    return;
+                }
+                // Reset player at start
+                this.player.reset(40, CONFIG.GROUND_Y - CONFIG.PLAYER_H);
+                // Reset turtles
+                const level = buildLevel();
+                this.turtles = level.turtles.map(t => new Turtle(t));
+                // Reset goal
+                this.goal = new Goal(this.levelData.goal.x, this.levelData.goal.y);
+                this.particles = [];
+                this.state = 'playing';
+            }
+
+            /** Spawn some particle effects */
+            spawnParticles(x, y, color, count = 12) {
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 1 + Math.random() * 3;
+                    this.particles.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 1,
+                        life: 40 + Math.random() * 30,
+                        maxLife: 70,
+                        size: 3 + Math.random() * 5,
+                        color,
+                    });
+                }
+            }
+
+            /** Handle game-over restart */
+            restart() {
+                this.lives = 3;
+                this.score = 0;
+                this.initLevel();
+                this.state = 'playing';
+            }
+
+            // ─── UPDATE ──────────────────────────────────────
+
+            update() {
+                // ── Update particles ──
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.08;
+                    p.life -= 1;
+                    if (p.life <= 0) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+
+                // ── Goal update ──
+                if (this.goal) this.goal.update();
+
+                // ── State handling ──
+                if (this.state === 'gameover' || this.state === 'win') {
+                    this.resetTimer += 1;
+                    // Restart on R key
+                    if (this.keys.restart) {
+                        this.keys.restart = false;
+                        this.restart();
+                    }
+                    return;
+                }
+
+                // ── Player update ──
+                this.player.update(this.keys, this.platforms);
+
+                // ── Check player death ──
+                if (this.player.isDead) {
+                    this.spawnParticles(
+                        this.player.x + this.player.w / 2,
+                        this.player.y + this.player.h / 2,
+                        '#e74c3c', 20
+                    );
+                    this.respawnPlayer();
+                    return;
+                }
+
+                // ── Check fall off bottom ──
+                if (this.player.y > CONFIG.HEIGHT + 60) {
+                    this.player.isDead = true;
+                    this.spawnParticles(
+                        this.player.x + this.player.w / 2,
+                        CONFIG.HEIGHT - 20,
+                        '#3498db', 15
+                    );
+                    this.respawnPlayer();
+                    return;
+                }
+
+                // ── Turtle update ──
+                for (const turtle of this.turtles) {
+                    turtle.update();
+                }
+
+                // ── Player vs Turtle collision ──
+                const playerBounds = this.player.getBounds();
+                for (const turtle of this.turtles) {
+                    if (!turtle.alive) continue;
+                    const tb = turtle.getBounds();
+                    if (Utils.overlap(playerBounds, tb)) {
+                        // Check if player is falling onto the turtle (stomp)
+                        if (this.player.vy > 0 && this.player.y + this.player.h - tb.y < 20) {
+                            // Stomp!
+                            turtle.alive = false;
+                            this.player.vy = -6;
+                            this.score += 100;
+                            this.spawnParticles(
+                                tb.x + tb.w / 2,
+                                tb.y + tb.h / 2,
+                                '#6ab04c', 15
+                            );
+                        } else {
+                            // Player hit by turtle → death
+                            this.player.isDead = true;
+                            this.spawnParticles(
+                                this.player.x + this.player.w / 2,
+                                this.player.y + this.player.h / 2,
+                                '#e74c3c', 20
+                            );
+                            this.respawnPlayer();
+                            return;
+                        }
+                    }
+                }
+
+                // ── Player vs Goal ──
+                if (this.goal) {
+                    const gb = this.goal.getBounds();
+                    if (Utils.overlap(playerBounds, gb)) {
+                        this.state = 'win';
+                        this.winTimer = 0;
+                        this.spawnParticles(
+                            this.goal.x + this.goal.w / 2,
+                            this.goal.y + 20,
+                            '#ffd700', 40
+                        );
+                        this.spawnParticles(
+                            this.goal.x + this.goal.w / 2,
+                            this.goal.y + 20,
+                            '#e74c3c', 30
+                        );
+                        this.score += 500;
+                    }
+                }
+
+                // ── Win state timer ──
+                if (this.state === 'win') {
+                    this.winTimer += 1;
+                    if (this.keys.restart) {
+                        this.keys.restart = false;
+                        this.restart();
+                    }
+                }
+
+                // ── Progress ──
+                const progress = Utils.clamp(
+                    ((this.player.x - 20) / (CONFIG.WIDTH - 60)) * 100,
+                    0, 100
+                );
+                document.getElementById('progressDisplay').textContent = Math.floor(progress) + '%';
+
+                // ── Update HUD ──
+                document.getElementById('scoreDisplay').textContent = this.score;
+                document.getElementById('livesDisplay').textContent = this.lives;
+            }
+
+            // ─── RENDER ──────────────────────────────────────
+
+            render() {
+                const ctx = this.ctx;
+                const W = CONFIG.WIDTH;
+                const H = CONFIG.HEIGHT;
+
+                // ── Clear ──
+                ctx.clearRect(0, 0, W, H);
+
+                // ── Sky gradient ──
+                const sky = ctx.createLinearGradient(0, 0, 0, H);
+                sky.addColorStop(0, '#4a90d9');
+                sky.addColorStop(0.6, '#6b9bd2');
+                sky.addColorStop(1, '#87CEEB');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, W, H);
+
+                // ── Clouds (decorative) ──
+                ctx.fillStyle = 'rgba(255,255,255,0.25)';
+                this._drawCloud(ctx, 60, 50, 70);
+                this._drawCloud(ctx, 280, 30, 50);
+                this._drawCloud(ctx, 550, 60, 80);
+                this._drawCloud(ctx, 720, 35, 45);
+
+                // ── Ground / platforms ──
+                for (const p of this.platforms) {
+                    this._drawPlatform(ctx, p);
+                }
+
+                // ── Goal ──
+                if (this.goal) this.goal.draw(ctx);
+
+                // ── Turtles ──
+                for (const turtle of this.turtles) {
+                    turtle.draw(ctx);
+                }
+
+                // ── Player ──
+                this.player.draw(ctx);
+
+                // ── Particles ──
+                for (const p of this.particles) {
+                    const alpha = p.life / p.maxLife;
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.shadowBlur = 6;
+                    ctx.shadowColor = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+                ctx.globalAlpha = 1;
+
+                // ── Overlays ──
+                if (this.state === 'gameover') {
+                    this._drawOverlay(ctx, '💀 GAME OVER', 'Press R to restart', '#e74c3c');
+                } else if (this.state === 'win') {
+                    this._drawOverlay(ctx, '🏆 YOU WIN!', 'Press R to play again', '#ffd700');
+                }
+            }
+
+            /** Draw a single platform */
+            _drawPlatform(ctx, p) {
+                const isGround = p.y >= CONFIG.GROUND_Y - 2;
+
+                if (isGround) {
+                    // Ground: grass top + dirt
+                    const grad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+                    grad.addColorStop(0, '#7cb342');
+                    grad.addColorStop(0.12, '#558b2f');
+                    grad.addColorStop(0.15, '#8d6e63');
+                    grad.addColorStop(1, '#6d4c41');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(p.x, p.y, p.w, p.h);
+                    // Grass detail
+                    ctx.fillStyle = '#8bc34a';
+                    for (let i = 0; i < p.w; i += 8) {
+                        const h = 3 + Math.sin(i * 0.7 + p.x) * 2;
+                        ctx.fillRect(p.x + i, p.y - h + 2, 3, h);
+                    }
+                } else {
+                    // Floating platform: wood style
+                    const grad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+                    grad.addColorStop(0, '#c49a6c');
+                    grad.addColorStop(0.3, '#a67c52');
+                    grad.addColorStop(0.7, '#8d6e4a');
+                    grad.addColorStop(1, '#6d4c2a');
+                    ctx.fillStyle = grad;
+                    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+                    ctx.shadowBlur = 10;
+                    ctx.fillRect(p.x, p.y, p.w, p.h);
+                    ctx.shadowBlur = 0;
+                    // Wood grain
+                    ctx.strokeStyle = 'rgba(90,60,30,0.2)';
+                    ctx.lineWidth = 1;
+                    for (let i = 0; i < p.w; i += 14) {
+                        ctx.beginPath();
+                        ctx.moveTo(p.x + i, p.y + 3);
+                        ctx.lineTo(p.x + i + 6, p.y + p.h - 3);
+                        ctx.stroke();
+                    }
+                    // Edge highlight
+                    ctx.fillStyle = 'rgba(255,220,180,0.2)';
+                    ctx.fillRect(p.x, p.y, p.w, 2);
+                }
+            }
+
+            /** Draw a decorative cloud */
+            _drawCloud(ctx, x, y, size) {
+                ctx.beginPath();
+                ctx.arc(x, y, size * 0.5, 0, Math.PI * 2);
+                ctx.arc(x + size * 0.4, y - size * 0.2, size * 0.4, 0, Math.PI * 2);
+                ctx.arc(x + size * 0.7, y, size * 0.45, 0, Math.PI * 2);
+                ctx.arc(x + size * 0.3, y + size * 0.1, size * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            /** Draw game-over / win overlay */
+            _drawOverlay(ctx, title, sub, color) {
+                ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                // Title
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 20;
+                ctx.font = 'bold 56px "Segoe UI", system-ui, sans-serif';
+                ctx.fillStyle = color;
+                ctx.fillText(title, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 30);
+
+                // Sub
+                ctx.shadowBlur = 10;
+                ctx.font = '22px "Segoe UI", system-ui, sans-serif';
+                ctx.fillStyle = '#f0e6d0';
+                ctx.fillText(sub, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 46);
+
+                // Score
+                ctx.font = '18px "Segoe UI", system-ui, sans-serif';
+                ctx.fillStyle = '#ffd700';
+                ctx.fillText(`Score: ${this.score}`, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 96);
+
+                ctx.shadowBlur = 0;
+            }
+
+            // ─── INPUT BINDING ──────────────────────────────
+
+            _bindInput() {
+                const handleKeyDown = (e) => {
+                    const key = e.key;
+                    if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+                        this.keys.left = true;
+                        e.preventDefault();
+                    }
+                    if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+                        this.keys.right = true;
+                        e.preventDefault();
+                    }
+                    if (key === ' ' || key === 'Space' || key === 'ArrowUp' || key === 'w' || key === 'W') {
+                        if (!this.keys.jump) {
+                            this.keys.jumpPressed = true;
+                        }
+                        this.keys.jump = true;
+                        e.preventDefault();
+                    }
+                    if (key === 'r' || key === 'R') {
+                        this.keys.restart = true;
+                        e.preventDefault();
+                    }
+                };
+
+                const handleKeyUp = (e) => {
+                    const key = e.key;
+                    if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+                        this.keys.left = false;
+                        e.preventDefault();
+                    }
+                    if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+                        this.keys.right = false;
+                        e.preventDefault();
+                    }
+                    if (key === ' ' || key === 'Space' || key === 'ArrowUp' || key === 'w' || key === 'W') {
+                        this.keys.jump = false;
+                        e.preventDefault();
+                    }
+                    if (key === 'r' || key === 'R') {
+                        // handled in update
+                        e.preventDefault();
+                    }
+                };
+
+                // Also handle the 'jumpPressed' reset on each frame
+                // We'll reset it in the update loop after consuming
+
+                window.addEventListener('keydown', handleKeyDown);
+                window.addEventListener('keyup', handleKeyUp);
+
+                // Store reference for cleanup (though not needed in this single-page context)
+                this._cleanupInput = () => {
+                    window.removeEventListener('keydown', handleKeyDown);
+                    window.removeEventListener('keyup', handleKeyUp);
+                };
+            }
+
+            // ─── GAME LOOP ────────────────────────────────────
+
+            loop() {
+                // Reset jumpPressed at start of frame (it's consumed during update)
+                // But we need to preserve if it was pressed this frame
+                // Actually we handle it in update by checking and then setting to false
+                this.update();
+                this.render();
+                requestAnimationFrame(() => this.loop());
+            }
+
+            /** Start the game loop */
+            start() {
+                this.loop();
+            }
+        }
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  BOOT
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('gameCanvas');
+            const game = new Game(canvas);
+            game.start();
+
+            // Expose to console for debugging
+            window.__game = game;
+        });
+    </script>
+</body>
+</html>
